@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>快到「皖」里来，马年福运礼上礼 - 邀请排行榜</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- 引入SheetJS库以解析Excel -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.19.3/package/dist/xlsx.full.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #6a11cb 0%, #2575fc 100%);
+            color: #333;
+            min-height: 100vh;
+            padding: 15px;
+            position: relative;
+        }
+        
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding-bottom: 80px; /* 为右下角按钮留出空间 */
+        }
+        
+        header {
+            text-align: center;
+            color: white;
+            margin-bottom: 20px;
+            padding: 15px;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+        
+        h1 {
+            font-size: 1.8rem;
+            margin-bottom: 8px;
+            line-height: 1.3;
+        }
+        
+        .main-title {
+            font-size: 1.9rem;
+            font-weight: 700;
+            margin-bottom: 5px;
+            color: #FFD700;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        .sub-title {
+            font-size: 1.4rem;
+            font-weight: 600;
+            opacity: 0.95;
+        }
+        
+        /* 排行榜容器 */
+        .ranking-container {
+            background: white;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+        }
+        
+        /* 表格标题 - 3列布局 (关键修改：调整列宽比例) */
+        .table-header {
+            display: grid;
+            grid-template-columns: 80px minmax(0, 1fr) 100px; /* 修改了列宽比例 */
+            background: linear-gradient(to right, #4a00e0, #8e2de2);
+            color: white;
+            font-weight: 600;
+            padding: 18px 15px;
+            text-align: center;
+            align-items: center;
+        }
+        
+        /* 表头第二列添加左内边距以匹配数据行的头像空间 */
+        .table-header div:nth-child(2) {
+            text-align: left;
+            padding-left: 60px; /* 匹配数据行中头像+间距的宽度 */
+        }
+        
+        .ranking-list {
+            max-height: 70vh;
+            overflow-y: auto;
+        }
+        
+        /* 排名项 - 3列布局 (关键修改：与表头保持一致) */
+        .rank-item {
+            display: grid;
+            grid-template-columns: 80px minmax(0, 1fr) 100px; /* 与表头保持一致 */
+            padding: 18px 15px;
+            text-align: center;
+            border-bottom: 1px solid #eee;
+            transition: all 0.2s;
+            align-items: center;
+        }
+        
+        .rank-item:hover {
+            background-color: #f8f9ff;
+        }
+        
+        .rank-number {
+            font-size: 1.4rem;
+            font-weight: 700;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .top-3 {
+            color: #ff6b6b;
+        }
+        
+        .top-1 .rank-number::before {
+            content: "🏆";
+            margin-right: 5px;
+        }
+        
+        .top-2 .rank-number::before {
+            content: "🥈";
+            margin-right: 5px;
+        }
+        
+        .top-3 .rank-number::before {
+            content: "🥉";
+            margin-right: 5px;
+        }
+        
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-width: 0; /* 防止内容溢出 */
+        }
+        
+        .avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #6a11cb, #2575fc);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            font-size: 1.1rem;
+            flex-shrink: 0; /* 防止头像被压缩 */
+        }
+        
+        .username {
+            font-weight: 600;
+            text-align: left;
+            font-size: 1rem;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            flex: 1;
+            min-width: 0; /* 配合overflow隐藏 */
+        }
+        
+        .count {
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: #4a00e0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .count-label {
+            font-size: 0.8rem;
+            color: #666;
+            margin-top: 3px;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 40px;
+            font-size: 1.1rem;
+            color: #666;
+        }
+        
+        .error {
+            text-align: center;
+            padding: 40px;
+            color: #ff6b6b;
+            font-size: 1rem;
+        }
+        
+        /* 右下角控制面板 */
+        .bottom-controls {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 10px;
+            z-index: 100;
+        }
+        
+        .update-info {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 10px;
+            padding: 12px 15px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            font-size: 0.85rem;
+            max-width: 220px;
+            text-align: right;
+        }
+        
+        .last-update {
+            font-weight: 600;
+            color: #2575fc;
+            font-size: 0.9rem;
+        }
+        
+        .admin-access-btn {
+            background: #4a00e0;
+            color: white;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 50px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.9rem;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            box-shadow: 0 4px 8px rgba(74,0,224,0.3);
+        }
+        
+        .admin-access-btn:hover {
+            background: #8e2de2;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(74,0,224,0.4);
+        }
+        
+        /* 管理员控制面板 */
+        .admin-panel {
+            background: rgba(255, 255, 255, 0.98);
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+            display: none;
+        }
+        
+        .admin-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .admin-title {
+            color: #4a00e0;
+            font-size: 1.2rem;
+            font-weight: 600;
+        }
+        
+        .close-admin-btn {
+            background: #ff6b6b;
+            color: white;
+            border: none;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1rem;
+        }
+        
+        /* Excel上传区域 */
+        .excel-upload-area {
+            background: #f8f9ff;
+            border: 2px dashed #4a00e0;
+            border-radius: 10px;
+            padding: 20px;
+            text-align: center;
+            margin-bottom: 15px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .excel-upload-area:hover {
+            background: #edf2ff;
+            border-color: #8e2de2;
+        }
+        
+        .upload-icon {
+            font-size: 2.5rem;
+            color: #4a00e0;
+            margin-bottom: 10px;
+        }
+        
+        #excelFile {
+            display: none;
+        }
+        
+        .current-file {
+            margin-top: 10px;
+            font-size: 0.85rem;
+            color: #666;
+        }
+        
+        .current-file i {
+            color: #4a00e0;
+            margin-right: 5px;
+        }
+        
+        /* 管理员登录模态框 */
+        .admin-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        
+        .modal-content {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            width: 90%;
+            max-width: 350px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        
+        .modal-title {
+            color: #4a00e0;
+            text-align: center;
+            margin-bottom: 20px;
+            font-size: 1.3rem;
+        }
+        
+        .password-input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            margin-bottom: 15px;
+            transition: border-color 0.3s;
+        }
+        
+        .password-input:focus {
+            border-color: #4a00e0;
+            outline: none;
+        }
+        
+        .modal-buttons {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .modal-btn {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .login-btn {
+            background: #4a00e0;
+            color: white;
+        }
+        
+        .login-btn:hover {
+            background: #8e2de2;
+        }
+        
+        .cancel-btn {
+            background: #f0f0f0;
+            color: #666;
+        }
+        
+        .cancel-btn:hover {
+            background: #e0e0e0;
+        }
+        
+        /* 数据格式提示 */
+        .format-hint {
+            background: #f0f7ff;
+            border-radius: 8px;
+            padding: 12px;
+            margin-top: 15px;
+            text-align: left;
+            font-size: 0.85rem;
+            color: #444;
+        }
+        
+        .format-hint h4 {
+            color: #4a00e0;
+            margin-bottom: 6px;
+            font-size: 0.95rem;
+        }
+        
+        .format-hint ul {
+            padding-left: 18px;
+        }
+        
+        .format-hint li {
+            margin-bottom: 4px;
+            line-height: 1.4;
+        }
+        
+        /* 底部信息 */
+        footer {
+            text-align: center;
+            margin-top: 20px;
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 0.85rem;
+        }
+        
+        /* 响应式设计 */
+        @media (max-width: 768px) {
+            .container {
+                padding-bottom: 90px; /* 为移动端右下角按钮留出更多空间 */
+            }
+            
+            h1 {
+                font-size: 1.5rem;
+            }
+            
+            .main-title {
+                font-size: 1.6rem;
+            }
+            
+            .sub-title {
+                font-size: 1.2rem;
+            }
+            
+            /* 移动端表格布局 */
+            .table-header, .rank-item {
+                grid-template-columns: 60px minmax(0, 1fr) 80px;
+                padding: 15px 12px;
+            }
+            
+            .table-header div:nth-child(2) {
+                padding-left: 50px; /* 移动端调整 */
+            }
+            
+            .rank-number {
+                font-size: 1.3rem;
+            }
+            
+            .avatar {
+                width: 36px;
+                height: 36px;
+                font-size: 1rem;
+            }
+            
+            .username {
+                font-size: 0.95rem;
+            }
+            
+            .count {
+                font-size: 1.2rem;
+            }
+            
+            .bottom-controls {
+                bottom: 15px;
+                right: 15px;
+            }
+            
+            .update-info {
+                padding: 10px 12px;
+                font-size: 0.8rem;
+                max-width: 200px;
+            }
+            
+            .admin-access-btn {
+                padding: 8px 14px;
+                font-size: 0.85rem;
+            }
+        }
+        
+        @media (max-width: 480px) {
+            body {
+                padding: 10px;
+            }
+            
+            h1 {
+                font-size: 1.3rem;
+            }
+            
+            .main-title {
+                font-size: 1.4rem;
+            }
+            
+            .sub-title {
+                font-size: 1.1rem;
+            }
+            
+            /* 移动端小屏幕表格布局 */
+            .table-header, .rank-item {
+                grid-template-columns: 50px minmax(0, 1fr) 70px;
+                padding: 12px 10px;
+                font-size: 0.9rem;
+            }
+            
+            .table-header div:nth-child(2) {
+                padding-left: 45px; /* 移动端小屏幕调整 */
+            }
+            
+            .rank-number {
+                font-size: 1.2rem;
+            }
+            
+            .avatar {
+                width: 32px;
+                height: 32px;
+                font-size: 0.9rem;
+            }
+            
+            .username {
+                font-size: 0.9rem;
+            }
+            
+            .count {
+                font-size: 1.1rem;
+            }
+            
+            .bottom-controls {
+                bottom: 10px;
+                right: 10px;
+            }
+            
+            .update-info {
+                padding: 8px 10px;
+                font-size: 0.75rem;
+                max-width: 180px;
+            }
+            
+            .admin-access-btn {
+                padding: 7px 12px;
+                font-size: 0.8rem;
+            }
+            
+            .modal-content {
+                padding: 25px 20px;
+            }
+        }
+        
+        /* 手机横屏适配 */
+        @media (max-height: 500px) and (orientation: landscape) {
+            .ranking-list {
+                max-height: 55vh;
+            }
+            
+            .bottom-controls {
+                bottom: 10px;
+                right: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 管理员登录模态框 -->
+    <div class="admin-modal" id="adminModal">
+        <div class="modal-content">
+            <h3 class="modal-title"><i class="fas fa-lock"></i> 管理员登录</h3>
+            <input type="password" id="adminPassword" class="password-input" placeholder="请输入管理员密码">
+            <div class="modal-buttons">
+                <button class="modal-btn cancel-btn" onclick="closeAdminModal()">取消</button>
+                <button class="modal-btn login-btn" onclick="checkAdminPassword()">登录</button>
+            </div>
+        </div>
+    </div>
+    
+    <div class="container">
+        <header>
+            <h1>
+                <div class="main-title">快到「皖」里来</div>
+                <div class="sub-title">马年福运礼上礼 · 邀请排行榜</div>
+            </h1>
+        </header>
+        
+        <!-- 管理员控制面板（默认隐藏） -->
+        <div class="admin-panel" id="adminPanel">
+            <div class="admin-header">
+                <div class="admin-title"><i class="fas fa-user-shield"></i> 管理员控制面板</div>
+                <button class="close-admin-btn" onclick="closeAdminPanel()">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            
+            <div class="excel-upload-area" onclick="document.getElementById('excelFile').click()">
+                <div class="upload-icon">
+                    <i class="fas fa-file-excel"></i>
+                </div>
+                <h3>上传新的排行榜数据 (Excel文件)</h3>
+                <p>支持 .xlsx 或 .xls 格式</p>
+                <p class="current-file" id="currentFileName">
+                    <i class="fas fa-info-circle"></i> 尚未选择文件
+                </p>
+                <input type="file" id="excelFile" accept=".xlsx,.xls" onchange="handleExcelUpload(event)">
+                
+                <div class="format-hint">
+                    <h4><i class="fas fa-lightbulb"></i> Excel文件格式要求：</h4>
+                    <ul>
+                        <li>第一行表头需包含：<strong>排名</strong>、<strong>邀请人昵称</strong>、<strong>试驾人数</strong></li>
+                        <li>数据从第二行开始，按排名从高到低排列</li>
+                        <li>上传后将自动更新所有用户看到的排行榜</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 排行榜展示区域 -->
+        <div class="ranking-container">
+            <div class="table-header">
+                <div>排名</div>
+                <div>邀请人昵称</div>
+                <div>试驾人数</div>
+            </div>
+            
+            <div class="ranking-list" id="rankingList">
+                <div class="loading">
+                    <i class="fas fa-spinner fa-spin"></i> 正在加载排行榜数据...
+                </div>
+            </div>
+        </div>
+        
+        <footer>
+            <p>排行榜数据每日更新 · 如有问题请联系管理员</p>
+        </footer>
+    </div>
+    
+    <!-- 右下角控制面板 -->
+    <div class="bottom-controls">
+        <div class="update-info">
+            最后更新：<span class="last-update" id="lastUpdateTime">加载中...</span>
+        </div>
+        <button class="admin-access-btn" onclick="openAdminModal()">
+            <i class="fas fa-user-shield"></i> 管理员入口
+        </button>
+    </div>
+
+    <script>
+        // 存储当前加载的数据
+        let currentRankingData = [];
+        let lastUpdateTime = null;
+        const ADMIN_PASSWORD = "admin123"; // 管理员密码，请部署后修改
+        
+        // 页面加载时自动加载服务器上的Excel文件
+        document.addEventListener('DOMContentLoaded', function() {
+            autoLoadExcelFile();
+            
+            // 检查是否有已保存的管理员登录状态
+            checkAdminLoginStatus();
+        });
+        
+        // 自动加载服务器上的 ranking.xlsx 文件
+        async function autoLoadExcelFile() {
+            try {
+                const rankingList = document.getElementById('rankingList');
+                rankingList.innerHTML = '<div class="loading"><i class="fas fa-spinner fa-spin"></i> 正在加载排行榜数据...</div>';
+                
+                const response = await fetch('ranking.xlsx');
+                if (!response.ok) {
+                    throw new Error('未找到排行榜数据文件');
+                }
+                
+                const arrayBuffer = await response.arrayBuffer();
+                
+                // 解析Excel
+                const workbook = XLSX.read(arrayBuffer, { type: 'array' });
+                const firstSheetName = workbook.SheetNames[0];
+                const worksheet = workbook.Sheets[firstSheetName];
+                const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+                
+                // 处理数据
+                processExcelData(jsonData);
+                renderRankingList();
+                
+                // 获取文件最后修改时间
+                const lastModified = response.headers.get('last-modified');
+                if (lastModified) {
+                    lastUpdateTime = new Date(lastModified);
+                } else {
+                    lastUpdateTime = new Date();
+                }
+                
+                document.getElementById('lastUpdateTime').textContent = 
+                    formatTime(lastUpdateTime);
+                    
+                console.log('排行榜数据加载成功');
+                
+            } catch (error) {
+                console.error('自动加载失败:', error);
+                const rankingList = document.getElementById('rankingList');
+                rankingList.innerHTML = `<div class="error">
+                    <i class="fas fa-exclamation-triangle"></i> 加载排行榜数据失败<br>
+                    <small>请确保管理员已上传数据文件</small>
+                </div>`;
+                
+                document.getElementById('lastUpdateTime').textContent = '数据加载失败';
+            }
+        }
+        
+        // 处理从Excel读取的原始数据
+        function processExcelData(excelRows) {
+            if (!excelRows || excelRows.length < 2) {
+                currentRankingData = [];
+                return;
+            }
+
+            // 获取表头行
+            const headers = excelRows[0].map(h => h ? h.toString().trim() : '');
+            
+            // 查找各列索引（不区分大小写）
+            const rankIndex = headers.findIndex(h => h && (h.includes('排名') || h.toLowerCase().includes('rank')));
+            const nameIndex = headers.findIndex(h => h && (h.includes('昵称') || h.includes('邀请人') || h.toLowerCase().includes('name')));
+            const testDriveIndex = headers.findIndex(h => h && (h.includes('试驾') || h.toLowerCase().includes('test') || h.includes('驾')));
+
+            // 如果没有找到特定列，尝试其他常见名称
+            const finalNameIndex = nameIndex !== -1 ? nameIndex : 
+                                 headers.findIndex(h => h && (h.includes('用户') || h.includes('姓名')));
+            
+            // 映射数据行
+            currentRankingData = [];
+            for (let i = 1; i < excelRows.length; i++) {
+                const row = excelRows[i];
+                if (!row || row.length === 0) continue;
+                
+                // 检查是否为空行
+                const isEmptyRow = row.every(cell => cell === null || cell === undefined || cell.toString().trim() === '');
+                if (isEmptyRow) continue;
+                
+                const nickname = (finalNameIndex !== -1 && row[finalNameIndex]) ? 
+                                row[finalNameIndex].toString().trim() : `用户${i}`;
+                
+                const testDriveCount = (testDriveIndex !== -1 && row[testDriveIndex]) ? 
+                                     parseInt(row[testDriveIndex]) || 0 : 0;
+                
+                const rankValue = (rankIndex !== -1 && row[rankIndex]) ? 
+                                parseInt(row[rankIndex]) || (i) : i;
+
+                currentRankingData.push({
+                    nickname: nickname,
+                    testDriveCount: testDriveCount,
+                    rank: rankValue
+                });
+            }
+            
+            // 如果Excel中没有排名列，根据试驾人数自动排序
+            if (rankIndex === -1) {
+                currentRankingData.sort((a, b) => b.testDriveCount - a.testDriveCount);
+                currentRankingData.forEach((item, index) => {
+                    item.rank = index + 1;
+                });
+            } else {
+                // 如果Excel中有排名列，按排名排序
+                currentRankingData.sort((a, b) => a.rank - b.rank);
+            }
+        }
+        
+        // 渲染排行榜列表
+        function renderRankingList() {
+            const rankingList = document.getElementById('rankingList');
+            
+            if (!currentRankingData || currentRankingData.length === 0) {
+                rankingList.innerHTML = '<div class="error"><i class="fas fa-info-circle"></i> 未读取到有效数据</div>';
+                return;
+            }
+
+            // 生成HTML内容
+            let html = '';
+            currentRankingData.forEach((item, index) => {
+                // 为前三名添加特殊样式
+                const topClass = index === 0 ? 'top-1' : index === 1 ? 'top-2' : index === 2 ? 'top-3' : '';
+                
+                // 获取用户昵称首字母作为头像
+                const firstChar = item.nickname ? item.nickname.charAt(0).toUpperCase() : '?';
+                
+                html += `
+                <div class="rank-item ${topClass}">
+                    <div class="rank-number ${index < 3 ? 'top-3' : ''}">${item.rank}</div>
+                    <div class="user-info">
+                        <div class="avatar">${firstChar}</div>
+                        <div class="username">${item.nickname}</div>
+                    </div>
+                    <div>
+                        <div class="count">${item.testDriveCount}</div>
+                        <div class="count-label">试驾人数</div>
+                    </div>
+                </div>`;
+            });
+            
+            rankingList.innerHTML = html;
+        }
+        
+        // 管理员相关函数
+        function openAdminModal() {
+            document.getElementById('adminModal').style.display = 'flex';
+        }
+        
+        function closeAdminModal() {
+            document.getElementById('adminModal').style.display = 'none';
+            document.getElementById('adminPassword').value = '';
+        }
+        
+        function checkAdminPassword() {
+            const password = document.getElementById('adminPassword').value;
+            if (password === ADMIN_PASSWORD) {
+                closeAdminModal();
+                openAdminPanel();
+                // 存储登录状态（24小时有效）
+                localStorage.setItem('adminLoggedIn', 'true');
+                localStorage.setItem('adminLoginTime', new Date().getTime());
+            } else {
+                alert('密码错误！');
+                document.getElementById('adminPassword').value = '';
+            }
+        }
+        
+        function checkAdminLoginStatus() {
+            const loggedIn = localStorage.getItem('adminLoggedIn');
+            const loginTime = localStorage.getItem('adminLoginTime');
+            const now = new Date().getTime();
+            
+            if (loggedIn === 'true' && loginTime && (now - parseInt(loginTime)) < 24 * 60 * 60 * 1000) {
+                // 24小时内有效
+                openAdminPanel();
+            }
+        }
+        
+        function openAdminPanel() {
+            document.getElementById('adminPanel').style.display = 'block';
+        }
+        
+        function closeAdminPanel() {
+            document.getElementById('adminPanel').style.display = 'none';
+            // 清除登录状态
+            localStorage.removeItem('adminLoggedIn');
+            localStorage.removeItem('adminLoginTime');
+        }
+        
+        // 处理管理员上传Excel文件
+        function handleExcelUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            // 显示文件名
+            document.getElementById('currentFileName').innerHTML = 
+                `<i class="fas fa-check-circle" style="color:#4a00e0"></i> 已选择文件: <strong>${file.name}</strong>`;
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = e.target.result;
+                    // 使用SheetJS解析Excel
+                    const workbook = XLSX.read(data, { type: 'binary' });
+                    // 获取第一个工作表
+                    const firstSheetName = workbook.SheetNames[0];
+                    const worksheet = workbook.Sheets[firstSheetName];
+                    // 将工作表转换为JSON（表头在第一行）
+                    const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+
+                    // 转换并存储数据
+                    processExcelData(jsonData);
+                    
+                    // 提示上传成功
+                    alert('Excel文件解析成功！\n\n注意：在当前的纯前端方案中，文件仅在本机解析显示。\n\n如需让所有用户看到更新，您需要：\n1. 将Excel文件重命名为 "ranking.xlsx"\n2. 上传到网站服务器，替换旧文件\n3. 所有用户刷新页面即可看到新数据');
+                    
+                    // 本地预览效果
+                    renderRankingList();
+                    
+                } catch (error) {
+                    console.error('解析Excel文件失败:', error);
+                    alert(`文件解析失败，请检查格式是否正确。\n错误信息: ${error.message}`);
+                }
+            };
+            
+            reader.readAsBinaryString(file);
+        }
+        
+        // 格式化时间显示
+        function formatTime(date) {
+            if (!date) return '未知时间';
+            
+            const now = new Date();
+            const diffMs = now - date;
+            const diffMins = Math.floor(diffMs / (1000 * 60));
+            const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
+            
+            // 如果是今天内
+            if (date.toDateString() === now.toDateString()) {
+                if (diffMins < 1) {
+                    return '刚刚更新';
+                } else if (diffMins < 60) {
+                    return `${diffMins}分钟前`;
+                } else {
+                    return `${diffHours}小时前`;
+                }
+            }
+            
+            // 如果是昨天
+            const yesterday = new Date(now);
+            yesterday.setDate(yesterday.getDate() - 1);
+            if (date.toDateString() === yesterday.toDateString()) {
+                return `昨天 ${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`;
+            }
+            
+            // 其他情况
+            return `${date.getMonth()+1}月${date.getDate()}日 ${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`;
+        }
+        
+        // 页面关闭前保存管理员状态
+        window.addEventListener('beforeunload', function() {
+            if (document.getElementById('adminPanel').style.display === 'block') {
+                localStorage.setItem('adminLoggedIn', 'true');
+                localStorage.setItem('adminLoginTime', new Date().getTime());
+            }
+        });
+        
+        // 每隔5分钟自动刷新数据
+        setInterval(autoLoadExcelFile, 5 * 60 * 1000);
+    </script>
+</body>
+</html>
